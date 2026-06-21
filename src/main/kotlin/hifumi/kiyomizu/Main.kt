@@ -422,7 +422,7 @@ fun main() {
                     val bodyText = receiveTextLimited(call, Config.maxConfigRequestBytes) ?: return@post
                     val body = try { Json.parseToJsonElement(bodyText) as? JsonObject } catch(e: Exception) { null }
                     val password = (body?.get("password") as? JsonPrimitive)?.contentOrNull?.trim()
-
+                    
                     if (password.isNullOrBlank()) {
                         call.respondText(
                             buildJsonObject { put("error", "password is required") }.toString(),
@@ -431,7 +431,7 @@ fun main() {
                         )
                         return@post
                     }
-
+                    
                     when (ConfigAuth.authorizeAdminVerifyCall(call, password)) {
                         ConfigAuth.AuthDecision.AUTHORIZED -> {
                             val token = AdminAuth.generateToken()
@@ -702,7 +702,7 @@ private fun Route.fallbackProxyRoute() {
 
             try {
                 val finalHeaders = ProxyService.adjustHeadersForUpstream(cleanedHeaders)
-                val upstreamResponse = ProxyService.client.request(upstreamUrl) {
+                val statement = ProxyService.client.prepareRequest(upstreamUrl) {
                     this.method = HttpMethod.parse(methodStr)
                     finalHeaders.forEach { (k, v) ->
                         if (k.lowercase() != "host" && k.lowercase() != "content-length") {
@@ -718,29 +718,31 @@ private fun Route.fallbackProxyRoute() {
                     }
                 }
 
-                val responseHeaders = ProxyService.cleanHeaders(upstreamResponse.headers)
-                responseHeaders.forEach { (k, v) ->
-                    call.response.headers.append(k, v, safeOnly = true)
-                }
+                statement.execute { upstreamResponse ->
+                    val responseHeaders = ProxyService.cleanHeaders(upstreamResponse.headers)
+                    responseHeaders.forEach { (k, v) ->
+                        call.response.headers.append(k, v, safeOnly = true)
+                    }
 
-                val statusVal = upstreamResponse.status.value
-                val channel = upstreamResponse.bodyAsChannel()
-                val responseContentType = upstreamResponse.contentType()
-                val isTextResponse = responseContentType != null && (
-                    responseContentType.match(ContentType.Application.Json) ||
-                    responseContentType.match(ContentType.Text.EventStream) ||
-                    responseContentType.match(ContentType.Text.Plain)
-                )
+                    val statusVal = upstreamResponse.status.value
+                    val channel = upstreamResponse.bodyAsChannel()
+                    val responseContentType = upstreamResponse.contentType()
+                    val isTextResponse = responseContentType != null && (
+                        responseContentType.match(ContentType.Application.Json) ||
+                        responseContentType.match(ContentType.Text.EventStream) ||
+                        responseContentType.match(ContentType.Text.Plain)
+                    )
 
-                call.respondBytesWriter(
-                    status = HttpStatusCode.fromValue(statusVal),
-                    contentType = responseContentType ?: ContentType.Application.OctetStream
-                ) {
-                    val captured = channel.copyToAndCapture(this, isTextResponse)
-                    if (originalJson != null && isTextResponse && Config.memoryEnabled) {
-                        val compiledText = compileResponseText(captured, responseContentType!!.match(ContentType.Text.EventStream))
-                        if (compiledText.isNotEmpty()) {
-                            MemoryService.extractAndSaveMemoriesAsync(path, originalJson, compiledText)
+                    call.respondBytesWriter(
+                        status = HttpStatusCode.fromValue(statusVal),
+                        contentType = responseContentType ?: ContentType.Application.OctetStream
+                    ) {
+                        val captured = channel.copyToAndCapture(this, isTextResponse)
+                        if (originalJson != null && isTextResponse && Config.memoryEnabled) {
+                            val compiledText = compileResponseText(captured, responseContentType!!.match(ContentType.Text.EventStream))
+                            if (compiledText.isNotEmpty()) {
+                                MemoryService.extractAndSaveMemoriesAsync(path, originalJson, compiledText)
+                            }
                         }
                     }
                 }
@@ -761,6 +763,7 @@ private suspend fun ByteReadChannel.copyToAndCapture(target: ByteWriteChannel, i
         if (read < 0) break
         if (read > 0) {
             target.writeFully(buffer, 0, read)
+            target.flush()
             if (isText && totalCaptured < 100000) { // Limit capture to 100KB
                 out.write(buffer, 0, read)
                 totalCaptured += read
