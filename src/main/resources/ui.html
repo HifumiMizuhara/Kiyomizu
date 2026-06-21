@@ -1518,6 +1518,35 @@ button[type=submit]:active,
             </div>
           </div>
 
+          <!-- Inject Timestamp Toggle -->
+          <div class="autosave-panel">
+            <div class="autosave-copy">
+              <div class="autosave-title-row">
+                <span id="t-inject-timestamp-label">Inject Current Date/Time</span>
+              </div>
+              <div id="t-inject-timestamp-hint" class="autosave-body">
+                Inject the current system date and time into the request messages.
+              </div>
+            </div>
+            <div class="switch-control">
+              <input type="checkbox" name="inject_timestamp_enabled" id="inject-timestamp-checkbox" onchange="updateTimestampVisibility()">
+              <div class="switch-track" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <!-- Timestamp Location Selector -->
+          <div id="timestamp-location-wrapper" style="display: none; margin-top: -10px; margin-bottom: 20px;">
+            <label id="t-timestamp-location-label" style="display: flex; flex-direction: column; gap: 6px;">
+              Injection Location
+              <div class="select-wrapper">
+                <select name="inject_timestamp" id="inject-timestamp-select">
+                  <option value="after-stable-prefix" id="t-loc-after-stable">After Stable Prefix (Claude Cache Mode)</option>
+                  <option value="user-message-start" id="t-loc-user-start">At beginning of user's message</option>
+                </select>
+              </div>
+            </label>
+          </div>
+
           <div id="advanced-settings-wrapper" style="display: flex; flex-direction: column; gap: 20px; width: 100%;">
             <div id="section-claude" class="tab-content">
               <div id="claude-cache-settings" style="display: flex; flex-direction: column; gap: 20px; width: 100%;">
@@ -1839,6 +1868,11 @@ const STRINGS = {
     compEnableLabel: '启用记忆与亲密度功能',
     allowPrivateUpstreamsLabel: '允许私有上游',
     allowPrivateUpstreamsHint: '开启后允许连接至 localhost、私有网络地址和非 HTTPS 上游。如果在公网上部署，请保持关闭。',
+    injectTimestampLabel: '注入当前日期/时间',
+    injectTimestampHint: '将当前的系统日期和时间注入到请求的消息中。',
+    timestampLocationLabel: '注入位置',
+    locAfterStable: '稳定前缀（Claude缓存模式）之后',
+    locUserStart: '本次用户消息的开头',
     compSummaryUrlLabel: '摘要 API 端点',
     upstreamHint: '这里只填基础 URL。示例：Anthropic 用 https://api.anthropic.com，OpenAI 用 https://api.openai.com，OpenRouter 用 https://openrouter.ai/api。',
     compSummaryKeyLabel: '摘要 API 密钥',
@@ -1962,6 +1996,11 @@ const STRINGS = {
     compEnableLabel: 'Enable Memory & Intimacy',
     allowPrivateUpstreamsLabel: 'Allow Private Upstreams',
     allowPrivateUpstreamsHint: 'Allows connecting to localhost, private networks, and non-HTTPS upstreams. Keep OFF if exposed to the public internet.',
+    injectTimestampLabel: 'Inject Current Date/Time',
+    injectTimestampHint: 'Inject the current system date and time into the request messages.',
+    timestampLocationLabel: 'Injection Location',
+    locAfterStable: 'After Stable Prefix (Claude Cache Mode)',
+    locUserStart: 'At beginning of user\'s message',
     compSummaryUrlLabel: 'Summarization Endpoint',
     compSummaryUrlHint: 'For Gemini, use the base URL like https://generativelanguage.googleapis.com. OpenAI and OpenRouter style providers can use a base URL; /v1/chat/completions is appended automatically.',
     compSummaryKeyLabel: 'Summarization API Key',
@@ -2084,6 +2123,11 @@ const STRINGS = {
     compEnableLabel: '記憶＆親密度機能を有効化',
     allowPrivateUpstreamsLabel: 'プライベート上流の許可',
     allowPrivateUpstreamsHint: 'ONにすると localhost やプライベートIPアドレス、非HTTPSへの通信が許可されます。インターネット上に公開する場合はOFFのままにしてください。',
+    injectTimestampLabel: '現在の日時を注入する',
+    injectTimestampHint: '現在のシステム日時をリクエストメッセージに注入します。',
+    timestampLocationLabel: '注入位置',
+    locAfterStable: '安定Prefix（Claudeキャッシュモード）の後ろ',
+    locUserStart: '今回のユーザーのメッセージの先頭',
     compSummaryUrlLabel: '要約用 APIエンドポイント',
     compSummaryUrlHint: 'Gemini は https://generativelanguage.googleapis.com のようなベースURLを入れます。OpenAI / OpenRouter 互換はベースURLだけでよく、/v1/chat/completions は自動で足されます。',
     compSummaryKeyLabel: '要約用 APIキー',
@@ -2369,6 +2413,19 @@ function applyConfigData(d) {
   f.cache_strategy.value = d.cache_strategy;
   f.cache_breakpoints.value = d.cache_breakpoints;
 
+  // Set timestamp values
+  const injectTs = d.inject_timestamp || 'none';
+  const tsCheckbox = document.getElementById('inject-timestamp-checkbox');
+  const tsSelect = document.getElementById('inject-timestamp-select');
+  if (injectTs === 'none') {
+    tsCheckbox.checked = false;
+    tsSelect.value = 'after-stable-prefix';
+  } else {
+    tsCheckbox.checked = true;
+    tsSelect.value = injectTs;
+  }
+  updateTimestampVisibility();
+
   f.memory_enabled.checked = d.memory_enabled || false;
   f.memory_summary_url.value = d.memory_summary_url || '';
   f.memory_summary_key.value = '';
@@ -2440,6 +2497,11 @@ function applyLang(lang) {
   document.getElementById('t-upstream-hint').textContent = s.upstreamHint;
   document.getElementById('t-allow-private-upstreams-label').textContent = s.allowPrivateUpstreamsLabel;
   document.getElementById('t-allow-private-upstreams-hint').textContent = s.allowPrivateUpstreamsHint;
+  document.getElementById('t-inject-timestamp-label').textContent = s.injectTimestampLabel;
+  document.getElementById('t-inject-timestamp-hint').textContent = s.injectTimestampHint;
+  setText('t-timestamp-location-label', s.timestampLocationLabel, 'inject_timestamp');
+  document.getElementById('t-loc-after-stable').textContent = s.locAfterStable;
+  document.getElementById('t-loc-user-start').textContent = s.locUserStart;
   document.getElementById('msg-not-applicable').textContent = s.cacheNotApplicable;
   
   setText('t-ttl-label', s.ttlLabel, 'cache_ttl');
@@ -2600,6 +2662,14 @@ function onPresetChange() {
   updateStatusSummary();
 }
 
+function updateTimestampVisibility() {
+  const checkbox = document.getElementById('inject-timestamp-checkbox');
+  const wrapper = document.getElementById('timestamp-location-wrapper');
+  if (wrapper) {
+    wrapper.style.display = checkbox.checked ? 'block' : 'none';
+  }
+}
+
 function updateUiVisibility() {
   const f = document.getElementById('f');
   const preset = f.preset.value;
@@ -2751,6 +2821,9 @@ function buildConfigPayload(includeManualOnlyFields = true) {
     preset: f.preset.value,
     upstream: f.upstream.value,
     allow_private_upstreams: f.allow_private_upstreams.checked,
+    inject_timestamp: document.getElementById('inject-timestamp-checkbox').checked
+      ? document.getElementById('inject-timestamp-select').value
+      : 'none',
     cache_ttl: f.cache_ttl.value,
     cache_mode: f.cache_mode.value,
     cache_strategy: f.cache_strategy.value,

@@ -578,23 +578,30 @@ object MessagePatcher {
         val envelope = detectEnvelope(path, body)
         val capabilityProfile = detectCapabilityProfile()
         val capabilityPatched = applyCapabilityPatching(body, envelope, capabilityProfile)
-        if (!Config.memoryEnabled) return capabilityPatched
+        
+        val withTimestamp = if (Config.injectTimestamp != "none") {
+            injectTimestampIntoBody(path, capabilityPatched, envelope)
+        } else {
+            capabilityPatched
+        }
+
+        if (!Config.memoryEnabled) return withTimestamp
 
         return when (envelope) {
             RequestEnvelope.OPENAI_CHAT_COMPLETIONS,
             RequestEnvelope.ANTHROPIC_MESSAGES -> {
-                val messages = capabilityPatched["messages"]?.jsonArray?.mapNotNull { it as? JsonObject } ?: return capabilityPatched
+                val messages = withTimestamp["messages"]?.jsonArray?.mapNotNull { it as? JsonObject } ?: return withTimestamp
                 val withCompanion = injectCompanionPrompt(messages)
                 buildJsonObject {
-                    capabilityPatched.forEach { (k, v) ->
+                    withTimestamp.forEach { (k, v) ->
                         if (k == "messages") put("messages", JsonArray(withCompanion)) else put(k, v)
                     }
                 }
             }
 
-            RequestEnvelope.OPENAI_RESPONSES -> injectCompanionIntoResponsesInput(capabilityPatched)
-            RequestEnvelope.GEMINI_GENERATE_CONTENT -> injectCompanionIntoGeminiContents(capabilityPatched)
-            RequestEnvelope.UNKNOWN -> capabilityPatched
+            RequestEnvelope.OPENAI_RESPONSES -> injectCompanionIntoResponsesInput(withTimestamp)
+            RequestEnvelope.GEMINI_GENERATE_CONTENT -> injectCompanionIntoGeminiContents(withTimestamp)
+            RequestEnvelope.UNKNOWN -> withTimestamp
         }
     }
 
@@ -738,6 +745,116 @@ object MessagePatcher {
                     }
                 }
             })
+        }
+    }
+
+    private fun getCurrentTimestampString(): String {
+        val formatter = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z")
+        val timeStr = java.time.ZonedDateTime.now().format(formatter)
+        return "[Current Time: $timeStr]\n"
+    }
+
+    private fun injectTimestampIntoMessages(messages: List<JsonObject>, textBlockType: String = "text"): List<JsonObject> {
+        if (messages.isEmpty()) return messages
+        val timestamp = getCurrentTimestampString()
+
+        val targetIndex = when (Config.injectTimestamp) {
+            "after-stable-prefix" -> {
+                val stableEnd = stableEndIndex(messages.size)
+                if (stableEnd + 1 < messages.size) stableEnd + 1 else messages.size - 1
+            }
+            "user-message-start" -> {
+                val lastUser = messages.indexOfLast { it["role"]?.jsonPrimitive?.contentOrNull == "user" }
+                if (lastUser >= 0) lastUser else messages.size - 1
+            }
+            else -> -1
+        }
+
+        if (targetIndex < 0) return messages
+
+        val result = messages.toMutableList()
+        result[targetIndex] = prependTextToContent(result[targetIndex], timestamp, textBlockType)
+        return result
+    }
+
+    private fun injectTimestampIntoGeminiMessages(contents: List<JsonObject>): List<JsonObject> {
+        if (contents.isEmpty()) return contents
+        val timestamp = getCurrentTimestampString()
+
+        val targetIndex = when (Config.injectTimestamp) {
+            "after-stable-prefix" -> {
+                val stableEnd = stableEndIndex(contents.size)
+                if (stableEnd + 1 < contents.size) stableEnd + 1 else contents.size - 1
+            }
+            "user-message-start" -> {
+                val lastUser = contents.indexOfLast { it["role"]?.jsonPrimitive?.contentOrNull == "user" }
+                if (lastUser >= 0) lastUser else contents.size - 1
+            }
+            else -> -1
+        }
+
+        if (targetIndex < 0) return contents
+
+        val result = contents.toMutableList()
+        result[targetIndex] = prependTextToGeminiContent(result[targetIndex], timestamp)
+        return result
+    }
+
+    private fun injectTimestampIntoBody(path: String, body: JsonObject, envelope: RequestEnvelope): JsonObject {
+        return when (envelope) {
+            RequestEnvelope.OPENAI_CHAT_COMPLETIONS,
+            RequestEnvelope.ANTHROPIC_MESSAGES -> {
+                val messages = body["messages"]?.jsonArray?.mapNotNull { it as? JsonObject } ?: return body
+                val updated = injectTimestampIntoMessages(messages)
+                buildJsonObject {
+                    body.forEach { (k, v) ->
+                        if (k == "messages") put("messages", JsonArray(updated)) else put(k, v)
+                    }
+                }
+            }
+
+            RequestEnvelope.OPENAI_RESPONSES -> injectTimestampIntoResponsesInput(body)
+            RequestEnvelope.GEMINI_GENERATE_CONTENT -> injectTimestampIntoGeminiContents(body)
+            RequestEnvelope.UNKNOWN -> body
+        }
+    }
+
+    private fun injectTimestampIntoResponsesInput(body: JsonObject): JsonObject {
+        val input = body["input"] ?: return body
+        val timestamp = getCurrentTimestampString()
+        return when (input) {
+            is JsonPrimitive -> {
+                if (input.isString) {
+                    buildJsonObject {
+                        body.forEach { (k, v) ->
+                            if (k == "input") put("input", JsonPrimitive(timestamp + input.content)) else put(k, v)
+                        }
+                    }
+                } else {
+                    body
+                }
+            }
+            is JsonArray -> {
+                val items = input.mapNotNull { it as? JsonObject }
+                if (items.size != input.size) return body
+                val updated = injectTimestampIntoMessages(items, textBlockType = "input_text")
+                buildJsonObject {
+                    body.forEach { (k, v) ->
+                        if (k == "input") put("input", JsonArray(updated)) else put(k, v)
+                    }
+                }
+            }
+            else -> body
+        }
+    }
+
+    private fun injectTimestampIntoGeminiContents(body: JsonObject): JsonObject {
+        val contents = body["contents"]?.jsonArray?.mapNotNull { it as? JsonObject } ?: return body
+        val updated = injectTimestampIntoGeminiMessages(contents)
+        return buildJsonObject {
+            body.forEach { (k, v) ->
+                if (k == "contents") put("contents", JsonArray(updated)) else put(k, v)
+            }
         }
     }
 }

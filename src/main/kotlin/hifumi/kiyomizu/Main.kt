@@ -35,6 +35,7 @@ fun main() {
     println("Dynamic tail messages: ${Config.dynamicTailMessages}")
     println("Strip thinking: ${Config.stripThinking}")
     println("Model filter: ${Config.modelFilter}")
+    println("Inject timestamp: ${Config.injectTimestamp}")
     if (Security.isPubliclyBound()) {
         if (!Security.isRemotePasswordSetupAllowed() && !ConfigAuth.isConfigured()) {
             println("Security: remote first-run password setup is disabled. Set KIYOMIZU_CONFIG_PASSWORD before exposing this server.")
@@ -157,7 +158,7 @@ fun main() {
                             HttpStatusCode.BadRequest
                         )
                     } else {
-                        println("Config updated: preset=${Config.preset}, upstream=${Config.upstream.ifEmpty { "<unset>" }}, cacheTtl=${Config.cacheTtl}, cacheMode=${Config.cacheMode}, cacheStrategy=${Config.cacheStrategy}, cacheBreakpoints=${Config.cacheBreakpoints}, memoryEnabled=${Config.memoryEnabled}")
+                        println("Config updated: preset=${Config.preset}, upstream=${Config.upstream.ifEmpty { "<unset>" }}, cacheTtl=${Config.cacheTtl}, cacheMode=${Config.cacheMode}, cacheStrategy=${Config.cacheStrategy}, cacheBreakpoints=${Config.cacheBreakpoints}, memoryEnabled=${Config.memoryEnabled}, injectTimestamp=${Config.injectTimestamp}")
                         call.respondText(updateResult.responseBody.toString(), ContentType.Application.Json)
                     }
                 }

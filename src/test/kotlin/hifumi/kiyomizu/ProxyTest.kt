@@ -47,6 +47,7 @@ class ProxyTest {
         Config.memoryEnabled = false
         Config.spontaneousRecallProbability = 0.0
         Config.maxRecalledMemories = 5
+        Config.injectTimestamp = "none"
     }
 
     @Test
@@ -346,5 +347,119 @@ class ProxyTest {
 
         Config.memoryEnabled = false
         resetDbFiles()
+    }
+
+    @Test
+    fun timestampInjectionWorksAfterStablePrefix() {
+        resetConfig()
+        Config.injectTimestamp = "after-stable-prefix"
+
+        val request = buildJsonObject {
+            put("messages", buildJsonArray {
+                add(buildJsonObject {
+                    put("role", "system")
+                    put("content", "System prompt.")
+                })
+                add(buildJsonObject {
+                    put("role", "user")
+                    put("content", "User message 1.")
+                })
+                add(buildJsonObject {
+                    put("role", "assistant")
+                    put("content", "Assistant message 1.")
+                })
+                add(buildJsonObject {
+                    put("role", "user")
+                    put("content", "User message 2.")
+                })
+            })
+        }
+
+        val patched = patch("/v1/messages", request)
+        val messages = patched["messages"]?.jsonArray?.mapNotNull { it as? JsonObject }
+        assertNotNull(messages)
+        assertEquals(4, messages.size)
+
+        // Since Config.cacheStrategy is stable-prefix and dynamicTailMessages is 1 (default),
+        // stableEndIndex is messages.size - 1 - 1 = 2 (Assistant message 1).
+        // First message after stable prefix is index 3 (User message 2).
+        // So the timestamp should be prepended to index 3.
+        val targetText = messages[3]["content"]?.jsonPrimitive?.content ?: ""
+        assertTrue(targetText.startsWith("[Current Time:"), "Timestamp should be prepended to the message after stable prefix: $targetText")
+        assertTrue(targetText.contains("User message 2."), "Original content should be retained: $targetText")
+
+        // Other messages should not have timestamp prepended
+        val systemText = messages[0]["content"]?.jsonPrimitive?.content ?: ""
+        assertTrue(!systemText.startsWith("[Current Time:"), "System prompt should not have timestamp")
+    }
+
+    @Test
+    fun timestampInjectionWorksAtUserMessageStart() {
+        resetConfig()
+        Config.injectTimestamp = "user-message-start"
+
+        val request = buildJsonObject {
+            put("messages", buildJsonArray {
+                add(buildJsonObject {
+                    put("role", "system")
+                    put("content", "System prompt.")
+                })
+                add(buildJsonObject {
+                    put("role", "user")
+                    put("content", "User message 1.")
+                })
+                add(buildJsonObject {
+                    put("role", "assistant")
+                    put("content", "Assistant message 1.")
+                })
+            })
+        }
+
+        val patched = patch("/v1/messages", request)
+        val messages = patched["messages"]?.jsonArray?.mapNotNull { it as? JsonObject }
+        assertNotNull(messages)
+        assertEquals(3, messages.size)
+
+        // In user-message-start mode, it should find the last user message, which is index 1.
+        val userText = messages[1]["content"]?.jsonPrimitive?.content ?: ""
+        assertTrue(userText.startsWith("[Current Time:"), "Timestamp should be prepended to the latest user message: $userText")
+        assertTrue(userText.contains("User message 1."), "Original content should be retained: $userText")
+
+        // The assistant message at index 2 should not have it.
+        val assistantText = messages[2]["content"]?.jsonPrimitive?.content ?: ""
+        assertTrue(!assistantText.startsWith("[Current Time:"), "Assistant message should not have timestamp")
+    }
+
+    @Test
+    fun timestampInjectionWorksWithStructuredContentArray() {
+        resetConfig()
+        Config.injectTimestamp = "user-message-start"
+
+        val request = buildJsonObject {
+            put("messages", buildJsonArray {
+                add(buildJsonObject {
+                    put("role", "user")
+                    put("content", buildJsonArray {
+                        add(buildJsonObject {
+                            put("type", "text")
+                            put("text", "User prompt text.")
+                        })
+                    })
+                })
+            })
+        }
+
+        val patched = patch("/v1/messages", request)
+        val messages = patched["messages"]?.jsonArray?.mapNotNull { it as? JsonObject }
+        assertNotNull(messages)
+        val content = messages[0]["content"]?.jsonArray
+        assertNotNull(content)
+        assertEquals(2, content.size)
+        val textBlock = content[0].jsonObject
+        assertEquals("text", textBlock["type"]?.jsonPrimitive?.content)
+        assertTrue(textBlock["text"]?.jsonPrimitive?.content?.startsWith("[Current Time:") == true)
+        
+        val originalBlock = content[1].jsonObject
+        assertEquals("User prompt text.", originalBlock["text"]?.jsonPrimitive?.content)
     }
 }

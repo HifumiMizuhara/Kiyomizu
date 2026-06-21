@@ -42,6 +42,7 @@ object ConfigApi {
             put("spontaneous_recall_probability", Config.spontaneousRecallProbability)
             put("max_recalled_memories", Config.maxRecalledMemories)
             put("allow_private_upstreams", Config.allowPrivateUpstreams)
+            put("inject_timestamp", Config.injectTimestamp)
             put("config_password_changeable", ConfigAuth.isChangeable())
         }
     }
@@ -76,6 +77,7 @@ object ConfigApi {
         var nextSpontaneousRecallProbability = Config.spontaneousRecallProbability
         var nextMaxRecalledMemories = Config.maxRecalledMemories
         var nextAllowPrivateUpstreams = Config.allowPrivateUpstreams
+        var nextInjectTimestamp = Config.injectTimestamp
 
         var nextMemorySummaryKey = Config.memorySummaryKey
         var nextMemoryEmbeddingKey = Config.memoryEmbeddingKey
@@ -129,6 +131,13 @@ object ConfigApi {
         }
         body.readBoolean("allow_private_upstreams", errors) {
             nextAllowPrivateUpstreams = it
+        }
+        body.readString("inject_timestamp", errors) {
+            if (it in listOf("none", "after-stable-prefix", "user-message-start")) {
+                nextInjectTimestamp = it
+            } else {
+                errors.add("inject_timestamp must be one of: none, after-stable-prefix, user-message-start")
+            }
         }
         body.readString("memory_summary_url", errors) {
             nextMemorySummaryUrl = it.trim()
@@ -295,7 +304,8 @@ object ConfigApi {
             intimacyDecayRate = nextIntimacyDecayRate,
             spontaneousRecallProbability = nextSpontaneousRecallProbability,
             maxRecalledMemories = nextMaxRecalledMemories,
-            allowPrivateUpstreams = nextAllowPrivateUpstreams
+            allowPrivateUpstreams = nextAllowPrivateUpstreams,
+            injectTimestamp = nextInjectTimestamp
         )
 
         try {

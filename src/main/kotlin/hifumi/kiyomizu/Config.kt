@@ -79,6 +79,7 @@ object Config {
     private val spontaneousRecallProbabilityRef = AtomicReference(System.getenv("SPONTANEOUS_RECALL_PROBABILITY")?.toDoubleOrNull() ?: 0.15)
     private val maxRecalledMemoriesRef = AtomicInteger(System.getenv("MAX_RECALLED_MEMORIES")?.toIntOrNull() ?: 5)
     private val allowPrivateUpstreamsRef = AtomicReference(System.getenv("KIYOMIZU_ALLOW_PRIVATE_UPSTREAMS") == "1")
+    private val injectTimestampRef = AtomicReference(System.getenv("INJECT_TIMESTAMP") ?: "none")
 
     var preset: String
         get() = presetRef.get()
@@ -184,6 +185,10 @@ object Config {
         get() = allowPrivateUpstreamsRef.get()
         set(value) { allowPrivateUpstreamsRef.set(value) }
 
+    var injectTimestamp: String
+        get() = injectTimestampRef.get()
+        set(value) { injectTimestampRef.set(value) }
+
     data class Snapshot(
         val preset: String,
         val upstream: String,
@@ -208,7 +213,8 @@ object Config {
         val intimacyDecayRate: Double,
         val spontaneousRecallProbability: Double,
         val maxRecalledMemories: Int,
-        val allowPrivateUpstreams: Boolean
+        val allowPrivateUpstreams: Boolean,
+        val injectTimestamp: String
     ) {
         fun toJson(): JsonObject {
             return buildJsonObject {
@@ -236,6 +242,7 @@ object Config {
                 put("spontaneous_recall_probability", spontaneousRecallProbability)
                 put("max_recalled_memories", maxRecalledMemories)
                 put("allow_private_upstreams", allowPrivateUpstreams)
+                put("inject_timestamp", injectTimestamp)
             }
         }
     }
@@ -265,7 +272,8 @@ object Config {
             intimacyDecayRate = intimacyDecayRate,
             spontaneousRecallProbability = spontaneousRecallProbability,
             maxRecalledMemories = maxRecalledMemories,
-            allowPrivateUpstreams = allowPrivateUpstreams
+            allowPrivateUpstreams = allowPrivateUpstreams,
+            injectTimestamp = injectTimestamp
         )
     }
 
@@ -294,6 +302,7 @@ object Config {
         spontaneousRecallProbability = snapshot.spontaneousRecallProbability
         maxRecalledMemories = snapshot.maxRecalledMemories
         allowPrivateUpstreams = snapshot.allowPrivateUpstreams
+        injectTimestamp = snapshot.injectTimestamp
     }
 
     fun loadPersisted(jsonText: String?) {
@@ -326,7 +335,8 @@ object Config {
                     intimacyDecayRate = body.doubleValue("intimacy_decay_rate") ?: intimacyDecayRate,
                     spontaneousRecallProbability = body.doubleValue("spontaneous_recall_probability") ?: spontaneousRecallProbability,
                     maxRecalledMemories = body.intValue("max_recalled_memories") ?: maxRecalledMemories,
-                    allowPrivateUpstreams = allowPrivate
+                    allowPrivateUpstreams = allowPrivate,
+                    injectTimestamp = body.stringValue("inject_timestamp") ?: injectTimestamp
                 )
             )
         } catch (e: Exception) {
