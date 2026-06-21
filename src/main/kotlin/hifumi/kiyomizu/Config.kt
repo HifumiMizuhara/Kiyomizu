@@ -78,6 +78,7 @@ object Config {
     private val intimacyDecayRateRef = AtomicReference(System.getenv("INTIMACY_DECAY_RATE")?.toDoubleOrNull() ?: 0.5)
     private val spontaneousRecallProbabilityRef = AtomicReference(System.getenv("SPONTANEOUS_RECALL_PROBABILITY")?.toDoubleOrNull() ?: 0.15)
     private val maxRecalledMemoriesRef = AtomicInteger(System.getenv("MAX_RECALLED_MEMORIES")?.toIntOrNull() ?: 5)
+    private val allowPrivateUpstreamsRef = AtomicReference(System.getenv("KIYOMIZU_ALLOW_PRIVATE_UPSTREAMS") == "1")
 
     var preset: String
         get() = presetRef.get()
@@ -179,6 +180,10 @@ object Config {
         get() = maxRecalledMemoriesRef.get()
         set(value) { maxRecalledMemoriesRef.set(value) }
 
+    var allowPrivateUpstreams: Boolean
+        get() = allowPrivateUpstreamsRef.get()
+        set(value) { allowPrivateUpstreamsRef.set(value) }
+
     data class Snapshot(
         val preset: String,
         val upstream: String,
@@ -202,7 +207,8 @@ object Config {
         val memoryInitialStrength: Double,
         val intimacyDecayRate: Double,
         val spontaneousRecallProbability: Double,
-        val maxRecalledMemories: Int
+        val maxRecalledMemories: Int,
+        val allowPrivateUpstreams: Boolean
     ) {
         fun toJson(): JsonObject {
             return buildJsonObject {
@@ -229,6 +235,7 @@ object Config {
                 put("intimacy_decay_rate", intimacyDecayRate)
                 put("spontaneous_recall_probability", spontaneousRecallProbability)
                 put("max_recalled_memories", maxRecalledMemories)
+                put("allow_private_upstreams", allowPrivateUpstreams)
             }
         }
     }
@@ -257,7 +264,8 @@ object Config {
             memoryInitialStrength = memoryInitialStrength,
             intimacyDecayRate = intimacyDecayRate,
             spontaneousRecallProbability = spontaneousRecallProbability,
-            maxRecalledMemories = maxRecalledMemories
+            maxRecalledMemories = maxRecalledMemories,
+            allowPrivateUpstreams = allowPrivateUpstreams
         )
     }
 
@@ -285,26 +293,28 @@ object Config {
         intimacyDecayRate = snapshot.intimacyDecayRate
         spontaneousRecallProbability = snapshot.spontaneousRecallProbability
         maxRecalledMemories = snapshot.maxRecalledMemories
+        allowPrivateUpstreams = snapshot.allowPrivateUpstreams
     }
 
     fun loadPersisted(jsonText: String?) {
         if (jsonText.isNullOrBlank()) return
         try {
             val body = Json.parseToJsonElement(jsonText) as? JsonObject ?: return
+            val allowPrivate = body.booleanValue("allow_private_upstreams") ?: allowPrivateUpstreams
             applySnapshot(
                 Snapshot(
                     preset = body.stringValue("preset") ?: preset,
-                    upstream = body.stringValue("upstream")?.let { sanitizePersistedUrl(it, "upstream") } ?: upstreamRef.get().trim(),
+                    upstream = body.stringValue("upstream")?.let { sanitizePersistedUrl(it, "upstream", allowPrivate) } ?: upstreamRef.get().trim(),
                     cacheTtl = body.stringValue("cache_ttl") ?: cacheTtl,
                     cacheMode = body.stringValue("cache_mode") ?: cacheMode,
                     cacheStrategy = body.stringValue("cache_strategy") ?: cacheStrategy,
                     cacheBreakpoints = body.intValue("cache_breakpoints") ?: cacheBreakpoints,
                     memoryEnabled = body.booleanValue("memory_enabled") ?: memoryEnabled,
-                    memorySummaryUrl = body.stringValue("memory_summary_url")?.let { sanitizePersistedUrl(it, "memory_summary_url") } ?: memorySummaryUrl,
+                    memorySummaryUrl = body.stringValue("memory_summary_url")?.let { sanitizePersistedUrl(it, "memory_summary_url", allowPrivate) } ?: memorySummaryUrl,
                     memorySummaryKey = body.stringValue("memory_summary_key") ?: memorySummaryKey,
                     memorySummaryModel = body.stringValue("memory_summary_model") ?: memorySummaryModel,
                     memorySummaryPrompt = body.stringValue("memory_summary_prompt") ?: memorySummaryPrompt,
-                    memoryEmbeddingUrl = body.stringValue("memory_embedding_url")?.let { sanitizePersistedUrl(it, "memory_embedding_url") } ?: memoryEmbeddingUrl,
+                    memoryEmbeddingUrl = body.stringValue("memory_embedding_url")?.let { sanitizePersistedUrl(it, "memory_embedding_url", allowPrivate) } ?: memoryEmbeddingUrl,
                     memoryEmbeddingKey = body.stringValue("memory_embedding_key") ?: memoryEmbeddingKey,
                     memoryEmbeddingModel = body.stringValue("memory_embedding_model") ?: memoryEmbeddingModel,
                     memoryDecayIntervalHours = body.intValue("memory_decay_interval_hours") ?: memoryDecayIntervalHours,
@@ -315,7 +325,8 @@ object Config {
                     memoryInitialStrength = body.doubleValue("memory_initial_strength") ?: memoryInitialStrength,
                     intimacyDecayRate = body.doubleValue("intimacy_decay_rate") ?: intimacyDecayRate,
                     spontaneousRecallProbability = body.doubleValue("spontaneous_recall_probability") ?: spontaneousRecallProbability,
-                    maxRecalledMemories = body.intValue("max_recalled_memories") ?: maxRecalledMemories
+                    maxRecalledMemories = body.intValue("max_recalled_memories") ?: maxRecalledMemories,
+                    allowPrivateUpstreams = allowPrivate
                 )
             )
         } catch (e: Exception) {
@@ -323,10 +334,10 @@ object Config {
         }
     }
 
-    private fun sanitizePersistedUrl(value: String, fieldName: String): String {
+    private fun sanitizePersistedUrl(value: String, fieldName: String, allowPrivate: Boolean): String {
         val trimmed = value.trim()
         if (trimmed.isEmpty()) return ""
-        val error = Security.validateOutboundBaseUrl(trimmed, fieldName)
+        val error = Security.validateOutboundBaseUrl(trimmed, fieldName, allowPrivate)
         if (error != null) {
             System.err.println("Discarding persisted $fieldName: $error")
             return ""

@@ -35,6 +35,7 @@ class ConfigApiTest {
         Config.intimacyDecayRate = 0.5
         Config.spontaneousRecallProbability = 0.15
         Config.maxRecalledMemories = 5
+        Config.allowPrivateUpstreams = false
     }
 
     private fun withIsolatedDb(block: () -> Unit) {
@@ -105,7 +106,7 @@ class ConfigApiTest {
     }
 
     @Test
-    fun applyUpdateRejectsUnsafeOutboundUrls() {
+    fun applyUpdateRejectsUnsafeOutboundUrlsByDefault() {
         withIsolatedDb {
             resetConfig()
 
@@ -123,7 +124,25 @@ class ConfigApiTest {
     }
 
     @Test
-    fun loadPersistedDiscardsUnsafeUrls() {
+    fun applyUpdateAllowsUnsafeOutboundUrlsWhenToggled() {
+        withIsolatedDb {
+            resetConfig()
+
+            val result = ConfigApi.applyUpdate(buildJsonObject {
+                put("allow_private_upstreams", true)
+                put("upstream", "http://169.254.169.254")
+                put("memory_summary_url", "http://localhost:11434")
+            })
+
+            assertTrue(result.errors.isEmpty(), "private and http URLs should be allowed when toggled, but got: ${result.errors}")
+            assertEquals("http://169.254.169.254", Config.upstream)
+            assertEquals("http://localhost:11434", Config.memorySummaryUrl)
+            assertTrue(Config.allowPrivateUpstreams)
+        }
+    }
+
+    @Test
+    fun loadPersistedDiscardsUnsafeUrlsByDefault() {
         withIsolatedDb {
             resetConfig()
 
@@ -145,6 +164,33 @@ class ConfigApiTest {
             )
         }
     }
+
+    @Test
+    fun loadPersistedRetainsUnsafeUrlsWhenToggled() {
+        withIsolatedDb {
+            resetConfig()
+
+            val configWithPrivateUrls = buildJsonObject {
+                put("preset", "custom")
+                put("allow_private_upstreams", true)
+                put("upstream", "http://169.254.169.254")
+                put("memory_summary_url", "http://localhost:11434")
+                put("memory_embedding_url", "https://generativelanguage.googleapis.com")
+            }.toString()
+
+            Config.loadPersisted(configWithPrivateUrls)
+
+            assertEquals("http://169.254.169.254", Config.upstream, "private-network upstream from DB must be retained when toggled")
+            assertEquals("http://localhost:11434", Config.memorySummaryUrl, "loopback memory_summary_url from DB must be retained when toggled")
+            assertEquals(
+                "https://generativelanguage.googleapis.com",
+                Config.memoryEmbeddingUrl,
+                "safe persisted URLs must be retained"
+            )
+            assertTrue(Config.allowPrivateUpstreams)
+        }
+    }
+
 
     @Test
     fun applyUpdatePersistsConfigAcrossReload() {

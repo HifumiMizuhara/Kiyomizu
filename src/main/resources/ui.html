@@ -1501,7 +1501,23 @@ button[type=submit]:active,
               Base URL only. Example: Anthropic is https://api.anthropic.com, OpenAI is https://api.openai.com, OpenRouter is https://openrouter.ai/api.
             </div>
           </label>
-          
+
+          <!-- Allow Private Upstreams Toggle -->
+          <div class="autosave-panel">
+            <div class="autosave-copy">
+              <div class="autosave-title-row">
+                <span id="t-allow-private-upstreams-label">Allow Private Upstreams</span>
+              </div>
+              <div id="t-allow-private-upstreams-hint" class="autosave-body">
+                Allows connecting to localhost, private networks, and non-HTTPS upstreams. Keep OFF if exposed to the public internet.
+              </div>
+            </div>
+            <div class="switch-control">
+              <input type="checkbox" name="allow_private_upstreams" id="allow_private_upstreams-checkbox">
+              <div class="switch-track" aria-hidden="true"></div>
+            </div>
+          </div>
+
           <div id="advanced-settings-wrapper" style="display: flex; flex-direction: column; gap: 20px; width: 100%;">
             <div id="section-claude" class="tab-content">
               <div id="claude-cache-settings" style="display: flex; flex-direction: column; gap: 20px; width: 100%;">
@@ -1821,6 +1837,8 @@ const STRINGS = {
     visualizerTail: '动态尾部 (实时更新)',
     companionTitle: 'AI 伴侣核心设置（记忆与情感）',
     compEnableLabel: '启用记忆与亲密度功能',
+    allowPrivateUpstreamsLabel: '允许私有上游',
+    allowPrivateUpstreamsHint: '开启后允许连接至 localhost、私有网络地址和非 HTTPS 上游。如果在公网上部署，请保持关闭。',
     compSummaryUrlLabel: '摘要 API 端点',
     upstreamHint: '这里只填基础 URL。示例：Anthropic 用 https://api.anthropic.com，OpenAI 用 https://api.openai.com，OpenRouter 用 https://openrouter.ai/api。',
     compSummaryKeyLabel: '摘要 API 密钥',
@@ -1942,6 +1960,8 @@ const STRINGS = {
     visualizerTail: 'Dynamic Tail (Uncached)',
     companionTitle: 'AI Companion Core Settings',
     compEnableLabel: 'Enable Memory & Intimacy',
+    allowPrivateUpstreamsLabel: 'Allow Private Upstreams',
+    allowPrivateUpstreamsHint: 'Allows connecting to localhost, private networks, and non-HTTPS upstreams. Keep OFF if exposed to the public internet.',
     compSummaryUrlLabel: 'Summarization Endpoint',
     compSummaryUrlHint: 'For Gemini, use the base URL like https://generativelanguage.googleapis.com. OpenAI and OpenRouter style providers can use a base URL; /v1/chat/completions is appended automatically.',
     compSummaryKeyLabel: 'Summarization API Key',
@@ -2062,6 +2082,8 @@ const STRINGS = {
     visualizerTail: '動的テール (キャッシュ対象外)',
     companionTitle: 'AIコンパニオン設定 (記憶・感情)',
     compEnableLabel: '記憶＆親密度機能を有効化',
+    allowPrivateUpstreamsLabel: 'プライベート上流の許可',
+    allowPrivateUpstreamsHint: 'ONにすると localhost やプライベートIPアドレス、非HTTPSへの通信が許可されます。インターネット上に公開する場合はOFFのままにしてください。',
     compSummaryUrlLabel: '要約用 APIエンドポイント',
     compSummaryUrlHint: 'Gemini は https://generativelanguage.googleapis.com のようなベースURLを入れます。OpenAI / OpenRouter 互換はベースURLだけでよく、/v1/chat/completions は自動で足されます。',
     compSummaryKeyLabel: '要約用 APIキー',
@@ -2341,6 +2363,7 @@ function applyConfigData(d) {
   embeddingConfigUnlocked = false;
   f.preset.value = d.preset || 'custom';
   f.upstream.value = d.upstream || '';
+  f.allow_private_upstreams.checked = d.allow_private_upstreams || false;
   f.cache_ttl.value = d.cache_ttl;
   f.cache_mode.value = d.cache_mode;
   f.cache_strategy.value = d.cache_strategy;
@@ -2415,6 +2438,8 @@ function applyLang(lang) {
 
   setText('t-upstream-label', s.upstreamLabel, 'upstream');
   document.getElementById('t-upstream-hint').textContent = s.upstreamHint;
+  document.getElementById('t-allow-private-upstreams-label').textContent = s.allowPrivateUpstreamsLabel;
+  document.getElementById('t-allow-private-upstreams-hint').textContent = s.allowPrivateUpstreamsHint;
   document.getElementById('msg-not-applicable').textContent = s.cacheNotApplicable;
   
   setText('t-ttl-label', s.ttlLabel, 'cache_ttl');
@@ -2725,6 +2750,7 @@ function buildConfigPayload(includeManualOnlyFields = true) {
   const payload = {
     preset: f.preset.value,
     upstream: f.upstream.value,
+    allow_private_upstreams: f.allow_private_upstreams.checked,
     cache_ttl: f.cache_ttl.value,
     cache_mode: f.cache_mode.value,
     cache_strategy: f.cache_strategy.value,

@@ -8,8 +8,6 @@ import java.net.URI
 object Security {
     private val allowRemotePasswordSetup = System.getenv("KIYOMIZU_ALLOW_REMOTE_PASSWORD_SETUP") == "1"
     private val allowBrowserCorsOverride = System.getenv("KIYOMIZU_ALLOW_BROWSER_CORS") == "1"
-    private val allowPrivateOutbound = System.getenv("KIYOMIZU_ALLOW_PRIVATE_UPSTREAMS") == "1"
-
     fun isLocalBindHost(host: String): Boolean {
         val normalized = host.trim().lowercase().removeSurrounding("[", "]")
         return normalized == "localhost" || normalized == "127.0.0.1" || normalized == "::1"
@@ -27,20 +25,20 @@ object Security {
         return allowRemotePasswordSetup || !isPubliclyBound()
     }
 
-    fun validateOutboundBaseUrl(value: String, fieldName: String): String? {
+    fun validateOutboundBaseUrl(value: String, fieldName: String, allowPrivate: Boolean = Config.allowPrivateUpstreams): String? {
         val trimmed = value.trim()
         if (trimmed.isBlank()) return null
         val uri = parseUri(trimmed) ?: return "$fieldName must be a valid URL"
         val commonError = validateCommonUrlParts(uri, fieldName, baseUrl = true)
         if (commonError != null) return commonError
-        return validatePublicUrlPolicy(uri, fieldName, resolveHost = false)
+        return validatePublicUrlPolicy(uri, fieldName, resolveHost = false, allowPrivate = allowPrivate)
     }
 
-    fun validateOutboundRequestUrl(value: String, fieldName: String): String? {
+    fun validateOutboundRequestUrl(value: String, fieldName: String, allowPrivate: Boolean = Config.allowPrivateUpstreams): String? {
         val uri = parseUri(value) ?: return "$fieldName URL is invalid"
         val commonError = validateCommonUrlParts(uri, fieldName, baseUrl = false)
         if (commonError != null) return commonError
-        return validatePublicUrlPolicy(uri, fieldName, resolveHost = true)
+        return validatePublicUrlPolicy(uri, fieldName, resolveHost = true, allowPrivate = allowPrivate)
     }
 
     private fun parseUri(value: String): URI? {
@@ -67,7 +65,9 @@ object Security {
         return null
     }
 
-    private fun validatePublicUrlPolicy(uri: URI, fieldName: String, resolveHost: Boolean): String? {
+    private fun validatePublicUrlPolicy(uri: URI, fieldName: String, resolveHost: Boolean, allowPrivate: Boolean): String? {
+        val isEnvAllowed = System.getenv("KIYOMIZU_ALLOW_PRIVATE_UPSTREAMS") == "1"
+        val allowPrivateOutbound = isEnvAllowed || allowPrivate
         val scheme = uri.scheme?.lowercase()
         if (!allowPrivateOutbound && scheme != "https") {
             return "$fieldName must use https unless KIYOMIZU_ALLOW_PRIVATE_UPSTREAMS=1 is set"
@@ -149,3 +149,4 @@ object Security {
         return false
     }
 }
+

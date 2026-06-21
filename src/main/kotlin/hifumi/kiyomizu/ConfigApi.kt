@@ -41,6 +41,7 @@ object ConfigApi {
             put("intimacy_decay_rate", Config.intimacyDecayRate)
             put("spontaneous_recall_probability", Config.spontaneousRecallProbability)
             put("max_recalled_memories", Config.maxRecalledMemories)
+            put("allow_private_upstreams", Config.allowPrivateUpstreams)
             put("config_password_changeable", ConfigAuth.isChangeable())
         }
     }
@@ -74,6 +75,7 @@ object ConfigApi {
         var nextIntimacyDecayRate = Config.intimacyDecayRate
         var nextSpontaneousRecallProbability = Config.spontaneousRecallProbability
         var nextMaxRecalledMemories = Config.maxRecalledMemories
+        var nextAllowPrivateUpstreams = Config.allowPrivateUpstreams
 
         var nextMemorySummaryKey = Config.memorySummaryKey
         var nextMemoryEmbeddingKey = Config.memoryEmbeddingKey
@@ -124,6 +126,9 @@ object ConfigApi {
 
         body.readBoolean("memory_enabled", errors) {
             nextMemoryEnabled = it
+        }
+        body.readBoolean("allow_private_upstreams", errors) {
+            nextAllowPrivateUpstreams = it
         }
         body.readString("memory_summary_url", errors) {
             nextMemorySummaryUrl = it.trim()
@@ -223,15 +228,15 @@ object ConfigApi {
         }
 
         if (nextUpstream.isNotBlank()) {
-            Security.validateOutboundBaseUrl(nextUpstream, "upstream")?.let { errors.add(it) }
+            Security.validateOutboundBaseUrl(nextUpstream, "upstream", nextAllowPrivateUpstreams)?.let { errors.add(it) }
         }
 
         if (nextMemorySummaryUrl.isNotBlank()) {
-            Security.validateOutboundBaseUrl(nextMemorySummaryUrl, "memory_summary_url")?.let { errors.add(it) }
+            Security.validateOutboundBaseUrl(nextMemorySummaryUrl, "memory_summary_url", nextAllowPrivateUpstreams)?.let { errors.add(it) }
         }
 
         if (nextMemoryEmbeddingUrl.isNotBlank()) {
-            Security.validateOutboundBaseUrl(nextMemoryEmbeddingUrl, "memory_embedding_url")?.let { errors.add(it) }
+            Security.validateOutboundBaseUrl(nextMemoryEmbeddingUrl, "memory_embedding_url", nextAllowPrivateUpstreams)?.let { errors.add(it) }
         }
 
         if (nextPreset != "anthropic" && nextCacheMode == "automatic") {
@@ -289,7 +294,8 @@ object ConfigApi {
             memoryInitialStrength = nextMemoryInitialStrength,
             intimacyDecayRate = nextIntimacyDecayRate,
             spontaneousRecallProbability = nextSpontaneousRecallProbability,
-            maxRecalledMemories = nextMaxRecalledMemories
+            maxRecalledMemories = nextMaxRecalledMemories,
+            allowPrivateUpstreams = nextAllowPrivateUpstreams
         )
 
         try {
