@@ -688,4 +688,19 @@ object DatabaseService {
         }
         return list
     }
+
+    fun resetCompanionData() {
+        getConnection().use { conn ->
+            conn.createStatement().use { stmt ->
+                stmt.execute("DELETE FROM memories")
+                stmt.execute("DELETE FROM reflections")
+                stmt.execute("DELETE FROM relationship_state")
+                val now = java.time.Instant.now().epochSecond
+                stmt.execute("""
+                    INSERT INTO relationship_state (id, intimacy, trust, mood, last_interaction_at, last_decay_at)
+                    VALUES (1, 10.0, 10.0, 'neutral', $now, $now)
+                """.trimIndent())
+            }
+        }
+    }
 }

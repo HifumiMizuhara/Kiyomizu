@@ -109,6 +109,22 @@ object ConfigAuth {
         }
     }
 
+    fun verifyConfigPassword(password: String): Boolean {
+        val plainPassword = configuredPassword()
+        if (plainPassword.isNotEmpty()) {
+            return secureEquals(password, plainPassword)
+        }
+
+        val persistedPassword = persistedPasswordRef.get() ?: return false
+        return verifyPassword(password, persistedPassword)
+    }
+
+    fun authorizeAdminVerifyCall(call: ApplicationCall, passwordCandidate: String): AuthDecision {
+        return authorizeCall(call, "admin_verify") {
+            verifyConfigPassword(passwordCandidate)
+        }
+    }
+
     @Synchronized
     fun changePassword(currentPassword: String, newPassword: String): PasswordChangeResult {
         if (configuredPassword().isNotEmpty()) {

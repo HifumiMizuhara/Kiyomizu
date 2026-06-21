@@ -413,9 +413,135 @@ fun main() {
                 }
             }
 
+            route("/api/admin") {
+                post("/verify") {
+                    if (!ConfigAuth.isConfigured()) {
+                        ConfigAuth.setupRequired(call)
+                        return@post
+                    }
+                    val bodyText = receiveTextLimited(call, Config.maxConfigRequestBytes) ?: return@post
+                    val body = try { Json.parseToJsonElement(bodyText) as? JsonObject } catch(e: Exception) { null }
+                    val password = (body?.get("password") as? JsonPrimitive)?.contentOrNull?.trim()
+
+                    if (password.isNullOrBlank()) {
+                        call.respondText(
+                            buildJsonObject { put("error", "password is required") }.toString(),
+                            ContentType.Application.Json,
+                            HttpStatusCode.BadRequest
+                        )
+                        return@post
+                    }
+
+                    when (ConfigAuth.authorizeAdminVerifyCall(call, password)) {
+                        ConfigAuth.AuthDecision.AUTHORIZED -> {
+                            val token = AdminAuth.generateToken()
+                            call.respondText(
+                                buildJsonObject {
+                                    put("ok", true)
+                                    put("admin_token", token)
+                                }.toString(),
+                                ContentType.Application.Json
+                            )
+                        }
+                        ConfigAuth.AuthDecision.RATE_LIMITED -> {
+                            ConfigAuth.rejectRateLimited(call)
+                        }
+                        ConfigAuth.AuthDecision.UNAUTHORIZED -> {
+                            call.respondText(
+                                buildJsonObject { put("error", "incorrect password") }.toString(),
+                                ContentType.Application.Json,
+                                HttpStatusCode.Unauthorized
+                            )
+                        }
+                    }
+                }
+
+                post("/companion/reset") {
+                    if (!ConfigAuth.isConfigured()) {
+                        ConfigAuth.setupRequired(call)
+                        return@post
+                    }
+                    val token = call.request.headers["x-kiyomizu-admin-token"]
+                        ?: call.request.queryParameters["token"]
+                    if (!AdminAuth.isValidToken(token)) {
+                        call.respondText(
+                            buildJsonObject { put("error", "invalid or expired admin token") }.toString(),
+                            ContentType.Application.Json,
+                            HttpStatusCode.Unauthorized
+                        )
+                        return@post
+                    }
+
+                    try {
+                        DatabaseService.resetCompanionData()
+                        call.respondText(
+                            buildJsonObject { put("ok", true) }.toString(),
+                            ContentType.Application.Json
+                        )
+                    } catch (e: Exception) {
+                        call.respondText(
+                            buildJsonObject { put("error", "failed to reset companion data: ${e.message}") }.toString(),
+                            ContentType.Application.Json,
+                            HttpStatusCode.InternalServerError
+                        )
+                    }
+                }
+
+                get("/db-download") {
+                    if (!ConfigAuth.isConfigured()) {
+                        ConfigAuth.setupRequired(call)
+                        return@get
+                    }
+                    val token = call.request.queryParameters["token"]
+                    if (!AdminAuth.isValidToken(token)) {
+                        call.respondText(
+                            buildJsonObject { put("error", "invalid or expired admin token") }.toString(),
+                            ContentType.Application.Json,
+                            HttpStatusCode.Unauthorized
+                        )
+                        return@get
+                    }
+
+                    val dbFile = java.io.File(DatabaseService.databaseFilePath())
+                    if (!dbFile.exists()) {
+                        call.respondText("Database file not found", ContentType.Text.Plain, HttpStatusCode.NotFound)
+                        return@get
+                    }
+
+                    call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"kiyomizu_companion.db\"")
+                    call.respondFile(dbFile)
+                }
+            }
+
             fallbackProxyRoute()
         }
     }.start(wait = true)
+}
+
+object AdminAuth {
+    private val adminTokens = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    fun generateToken(): String {
+        val token = java.util.UUID.randomUUID().toString()
+        val expiry = System.currentTimeMillis() + 1 * 60 * 1000L // 1 minute
+        adminTokens[token] = expiry
+        return token
+    }
+
+    fun isValidToken(token: String?): Boolean {
+        if (token == null) return false
+        val expiry = adminTokens[token] ?: return false
+        if (System.currentTimeMillis() > expiry) {
+            adminTokens.remove(token)
+            return false
+        }
+        return true
+    }
+
+    fun cleanExpired() {
+        val now = System.currentTimeMillis()
+        adminTokens.entries.removeIf { it.value < now }
+    }
 }
 
 private suspend fun requireConfigAuth(call: ApplicationCall): Boolean {

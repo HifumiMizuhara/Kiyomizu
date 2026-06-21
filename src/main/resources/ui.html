@@ -1409,6 +1409,66 @@ button[type=submit]:active,
         </div>
       </div>
 
+      <!-- Admin Panel Card -->
+      <div class="dashboard-card" style="padding: 20px;" id="admin-panel-card">
+        <div class="panel-title-row">
+          <div class="panel-title" style="display: flex; align-items: center; gap: 8px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #ef4444;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            <span id="t-admin-title">Administrative Features</span>
+          </div>
+        </div>
+
+        <!-- Verification Form -->
+        <div id="admin-auth-section" style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px;">
+          <div class="security-body" id="t-admin-auth-body" style="margin-top: 0; margin-bottom: 4px;">
+            Additional password verification is required to access administrative controls.
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; width: 100%; flex-wrap: wrap;">
+            <div class="password-shell" style="flex: 1; min-width: 200px;">
+              <input type="text" data-masked="true" id="admin-auth-password" placeholder="Enter password..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="width: 100%;">
+              <button class="password-toggle" type="button" data-toggle-password="admin-auth-password">
+                <svg class="icon-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                <svg class="icon-hide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"></path><path d="M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-4.8"></path><path d="M9.9 4.2A10.5 10.5 0 0 1 12 4c6.5 0 10 8 10 8a18 18 0 0 1-3.1 4.3"></path><path d="M6.6 6.6C3.7 8.5 2 12 2 12s3.5 8 10 8a10.7 10.7 0 0 0 4.3-.9"></path></svg>
+              </button>
+            </div>
+            <button type="button" id="btn-admin-auth-verify" class="auth-primary-button" onclick="verifyAdminPassword()" style="margin: 0; padding: 10px 20px;">Verify</button>
+          </div>
+          <div id="admin-auth-error" style="color: #ef4444; font-size: 0.75rem; margin-top: 4px; display: none;"></div>
+        </div>
+
+        <!-- Admin Controls (hidden by default) -->
+        <div id="admin-controls-section" style="display: none; flex-direction: column; gap: 16px; margin-top: 14px;">
+          <div style="background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(16, 185, 129, 0.15); padding: 10px 14px; border-radius: 12px; display: flex; align-items: center; gap: 8px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            <span style="font-size: 0.8rem; color: #065f46; font-weight: 600;" id="t-admin-unlocked">Administrative access granted.</span>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; background: rgba(0,0,0,0.01); border: 1px solid rgba(0,0,0,0.04); border-radius: 12px; gap: 10px; flex-wrap: wrap;">
+              <div>
+                <div style="font-size: 0.85rem; font-weight: bold; color: var(--text-primary);" id="t-admin-download-title">Download Database</div>
+                <div style="font-size: 0.72rem; color: var(--text-secondary);" id="t-admin-download-desc">Export the SQLite database file containing all configuration snapshots, request logs, and companion memories.</div>
+              </div>
+              <button type="button" class="secondary-button" onclick="downloadDatabase()" style="display: flex; align-items: center; gap: 6px; margin: 0;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span id="t-admin-download-btn">Download DB</span>
+              </button>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; background: rgba(239, 68, 68, 0.02); border: 1px dashed rgba(239, 68, 68, 0.2); border-radius: 12px; gap: 10px; flex-wrap: wrap;">
+              <div>
+                <div style="font-size: 0.85rem; font-weight: bold; color: #ef4444;" id="t-admin-reset-title">Reset Companion Data</div>
+                <div style="font-size: 0.72rem; color: var(--text-secondary);" id="t-admin-reset-desc">Completely wipe relationship values (intimacy, trust), reflections, and companion memories.</div>
+              </div>
+              <button type="button" class="secondary-button" onclick="resetCompanionData()" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3); background: transparent; display: flex; align-items: center; gap: 6px; margin: 0;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                <span id="t-admin-reset-btn">Reset Data</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Companion State + Request Logs -->
       <div class="companion-logs-grid" id="companion-logs-grid" style="display:none;">
         <div class="dashboard-card">
@@ -1951,6 +2011,17 @@ const STRINGS = {
     logThMsgs: '消息数',
     logThCache: '缓存♦',
     noLogs: '暂无请求记录。',
+    adminTitle: '管理员功能',
+    adminAuthBody: '执行敏感系统操作前，需要重新输入配置密码进行安全验证。',
+    adminUnlocked: '管理员验证已通过，功能已解锁。',
+    adminDownloadTitle: '下载数据库',
+    adminDownloadDesc: '导出包含所有配置、请求日志、回忆与亲密度的 SQLite 数据库文件。',
+    adminDownloadBtn: '下载 DB',
+    adminResetTitle: '重置伴侣数据',
+    adminResetDesc: '彻底清空伴侣的记忆、日记以及与用户的亲密度和信任度。',
+    adminResetBtn: '重置数据',
+    adminResetConfirm: '确定要彻底重置伴侣的关系和记忆吗？此操作无法撤销，所有已保存的经历都将永久丢失！',
+    adminResetSuccess: '伴侣数据重置成功。',
   },
   en: {
     title: 'Kiyomizu Configuration Console',
@@ -2078,6 +2149,17 @@ const STRINGS = {
     logThMsgs: 'Msgs',
     logThCache: 'Cache♦',
     noLogs: 'No requests logged yet.',
+    adminTitle: 'Administrative Features',
+    adminAuthBody: 'Additional password verification is required to access administrative controls.',
+    adminUnlocked: 'Administrative access granted.',
+    adminDownloadTitle: 'Download Database',
+    adminDownloadDesc: 'Export the SQLite database file containing all configuration snapshots, request logs, and companion memories.',
+    adminDownloadBtn: 'Download DB',
+    adminResetTitle: 'Reset Companion Data',
+    adminResetDesc: 'Completely wipe relationship values (intimacy, trust), reflections, and companion memories.',
+    adminResetBtn: 'Reset Data',
+    adminResetConfirm: 'Are you sure you want to completely reset all relationship values and companion memories? This action is permanent and CANNOT be undone!',
+    adminResetSuccess: 'Companion data has been reset successfully.',
   },
   ja: {
     title: 'Kiyomizu 設定コントロールパネル',
@@ -2205,6 +2287,17 @@ const STRINGS = {
     logThMsgs: 'メッセージ数',
     logThCache: 'キャッシュ♦',
     noLogs: 'まだリクエストがありません。',
+    adminTitle: '管理者用機能',
+    adminAuthBody: 'システム管理ツールを実行するには、再度設定用パスワードを入力して認証する必要があります。',
+    adminUnlocked: '管理者認証に成功しました。機能がロック解除されました。',
+    adminDownloadTitle: 'データベースをダウンロード',
+    adminDownloadDesc: 'すべての設定、リクエストログ、コンパニオンの記憶・関係性データを含む SQLite データベースをダウンロードします。',
+    adminDownloadBtn: 'DBをダウンロード',
+    adminResetTitle: 'コンパニオンデータをリセット',
+    adminResetDesc: 'コンパニオンのすべての記憶、日記、親密度および信頼度ステータスを完全に消去します。',
+    adminResetBtn: 'データをリセット',
+    adminResetConfirm: 'コンパニオンの記憶と関係性ステータスを完全にリセットしてもよろしいですか？この操作は取り消せず、保存された思い出は永久に削除されます！',
+    adminResetSuccess: 'コンパニオンデータをリセットしました。',
   },
 };
 
@@ -2232,6 +2325,8 @@ let configPasswordChangeable = false;
 let configAuthRequired = false;
 let configAuthMode = 'unlock';
 let configAuthPassword = sessionStorage.getItem('kiyomizu-config-password') || '';
+let adminToken = sessionStorage.getItem('kiyomizu-admin-token') || '';
+let adminExpiryTimer = null;
 let autoSaveEnabled = localStorage.getItem('kiyomizu-autosave-enabled') === 'true';
 let autoSaveTimer = null;
 let autoSaveInFlight = false;
@@ -2561,6 +2656,30 @@ function applyLang(lang) {
   const importEl = document.getElementById('t-import-btn');
   if (importEl) importEl.textContent = s.importBtn || 'Import Config';
 
+  // Admin panel labels
+  const adminTitleEl = document.getElementById('t-admin-title');
+  if (adminTitleEl) adminTitleEl.textContent = s.adminTitle || 'Administrative Features';
+  const adminAuthBodyEl = document.getElementById('t-admin-auth-body');
+  if (adminAuthBodyEl) adminAuthBodyEl.textContent = s.adminAuthBody || '';
+  const adminUnlockedEl = document.getElementById('t-admin-unlocked');
+  if (adminUnlockedEl) adminUnlockedEl.textContent = s.adminUnlocked || '';
+  const adminDownloadTitleEl = document.getElementById('t-admin-download-title');
+  if (adminDownloadTitleEl) adminDownloadTitleEl.textContent = s.adminDownloadTitle || '';
+  const adminDownloadDescEl = document.getElementById('t-admin-download-desc');
+  if (adminDownloadDescEl) adminDownloadDescEl.textContent = s.adminDownloadDesc || '';
+  const adminDownloadBtnEl = document.getElementById('t-admin-download-btn');
+  if (adminDownloadBtnEl) adminDownloadBtnEl.textContent = s.adminDownloadBtn || '';
+  const adminResetTitleEl = document.getElementById('t-admin-reset-title');
+  if (adminResetTitleEl) adminResetTitleEl.textContent = s.adminResetTitle || '';
+  const adminResetDescEl = document.getElementById('t-admin-reset-desc');
+  if (adminResetDescEl) adminResetDescEl.textContent = s.adminResetDesc || '';
+  const adminResetBtnEl = document.getElementById('t-admin-reset-btn');
+  if (adminResetBtnEl) adminResetBtnEl.textContent = s.adminResetBtn || '';
+  const adminVerifyBtn = document.getElementById('btn-admin-auth-verify');
+  if (adminVerifyBtn) adminVerifyBtn.textContent = s.authUnlock || 'Verify';
+  const adminAuthPwInput = document.getElementById('admin-auth-password');
+  if (adminAuthPwInput) adminAuthPwInput.placeholder = s.authPlaceholder || 'Password';
+
   // Companion + Logs panel labels
   const companionTitle = document.getElementById('t-companion-panel-title');
   if (companionTitle) companionTitle.textContent = s.companionPanelTitle || 'Companion State';
@@ -2596,6 +2715,9 @@ function applyLang(lang) {
   refreshPasswordChangeUi();
   updateEmbeddingLockUi();
   updatePasswordToggleLabels();
+  if (typeof updateAdminSectionUi === 'function') {
+    updateAdminSectionUi();
+  }
 }
 
 function updateCacheModeOptions() {
@@ -2961,6 +3083,111 @@ async function runAutoSave() {
   }
 }
 
+function updateAdminSectionUi() {
+  const unlocked = !!adminToken;
+  document.getElementById('admin-auth-section').style.display = unlocked ? 'none' : 'flex';
+  document.getElementById('admin-controls-section').style.display = unlocked ? 'flex' : 'none';
+}
+
+function checkAdminTokenExpiration() {
+  const expiresAt = parseInt(sessionStorage.getItem('kiyomizu-admin-token-expires-at') || '0');
+  if (!expiresAt) {
+    if (adminToken) {
+      adminToken = '';
+      sessionStorage.removeItem('kiyomizu-admin-token');
+      updateAdminSectionUi();
+    }
+    return;
+  }
+
+  const timeLeft = expiresAt - Date.now();
+  if (timeLeft <= 0) {
+    adminToken = '';
+    sessionStorage.removeItem('kiyomizu-admin-token');
+    sessionStorage.removeItem('kiyomizu-admin-token-expires-at');
+    updateAdminSectionUi();
+  } else {
+    clearTimeout(adminExpiryTimer);
+    adminExpiryTimer = setTimeout(checkAdminTokenExpiration, timeLeft + 100);
+  }
+}
+
+async function verifyAdminPassword() {
+  const password = document.getElementById('admin-auth-password').value;
+  const errEl = document.getElementById('admin-auth-error');
+  errEl.style.display = 'none';
+  if (!password) {
+    errEl.textContent = STRINGS[currentLang].authInvalid;
+    errEl.style.display = 'block';
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/admin/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: password })
+    });
+
+    if (response.status === 200) {
+      const data = await response.json();
+      adminToken = data.admin_token;
+      const expiresAt = Date.now() + 60000;
+      sessionStorage.setItem('kiyomizu-admin-token', adminToken);
+      sessionStorage.setItem('kiyomizu-admin-token-expires-at', expiresAt.toString());
+      document.getElementById('admin-auth-password').value = '';
+      updateAdminSectionUi();
+      checkAdminTokenExpiration();
+    } else {
+      const data = await response.json().catch(() => ({}));
+      errEl.textContent = data.error || STRINGS[currentLang].authInvalid;
+      errEl.style.display = 'block';
+    }
+  } catch (e) {
+    errEl.textContent = 'Network error: ' + e.message;
+    errEl.style.display = 'block';
+  }
+}
+
+function downloadDatabase() {
+  if (!adminToken) return;
+  window.open('/api/admin/db-download?token=' + encodeURIComponent(adminToken), '_blank');
+}
+
+async function resetCompanionData() {
+  if (!adminToken) return;
+  if (!confirm(STRINGS[currentLang].adminResetConfirm)) return;
+
+  try {
+    const response = await fetch('/api/admin/companion/reset', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-kiyomizu-admin-token': adminToken
+      }
+    });
+
+    if (response.status === 200) {
+      alert(STRINGS[currentLang].adminResetSuccess);
+      if (typeof loadCompanionState === 'function') {
+        loadCompanionState();
+      }
+    } else {
+      const data = await response.json().catch(() => ({}));
+      alert((STRINGS[currentLang].error || 'Error: ') + (data.error || 'Failed to reset companion data'));
+      if (response.status === 401) {
+        adminToken = '';
+        sessionStorage.removeItem('kiyomizu-admin-token');
+        sessionStorage.removeItem('kiyomizu-admin-token-expires-at');
+        clearTimeout(adminExpiryTimer);
+        updateAdminSectionUi();
+      }
+    }
+  } catch (e) {
+    alert('Network error: ' + e.message);
+  }
+}
+
 async function exportConfig() {
   const r = await fetchConfig('/api/config/export');
   if (!r.ok) {
@@ -3207,6 +3434,13 @@ document.getElementById('config-auth-password-confirm').addEventListener('keydow
   }
 });
 
+document.getElementById('admin-auth-password').addEventListener('keydown', async e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    document.getElementById('btn-admin-auth-verify').click();
+  }
+});
+
 document.querySelectorAll('.password-toggle').forEach(button => {
   const input = getPasswordToggleTarget(button);
   if (!input) return;
@@ -3295,6 +3529,7 @@ document.getElementById('f').addEventListener('submit', async e => {
 
 setLang(currentLang);
 load();
+checkAdminTokenExpiration();
 </script>
 </body>
 </html>
