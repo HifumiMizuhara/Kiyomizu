@@ -4,7 +4,7 @@ plugins {
     application
 }
 
-version = "0.8.1-poc"
+version = "0.8.2-poc"
 
 repositories {
     mavenCentral()
